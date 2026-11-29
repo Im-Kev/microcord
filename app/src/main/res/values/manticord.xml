@@ -280,4 +280,6 @@
     <string name="manticord_custom_theme_shared_revert">Revert</string>
     <string name="manticord_search_favorite_gifs">Search favorites</string>
     <string name="manticord_super_reaction_toggle">Super Reaction</string>
+    <string name="manticord_voice_bluetooth_phone_mic">Use phone microphone with Bluetooth</string>
+    <string name="manticord_voice_bluetooth_phone_mic_help">Plays calls on Bluetooth earbuds in media quality and records from the phone\'s microphone. Works best with earbuds in; some phones may still play calls from the speaker.</string>
 </resources>

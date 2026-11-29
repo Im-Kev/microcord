@@ -84,4 +84,43 @@ class DiscordAudioManagerTest {
         assertEquals(DeviceTypes.SPEAKERPHONE, DiscordAudioManager.pickDefaultDevice(devices()))
         assertEquals(DeviceTypes.SPEAKERPHONE, DiscordAudioManager.pickDefaultDevice(emptyList()))
     }
+
+    @Test
+    fun `bluetooth opens SCO in communication mode by default`() {
+        assertEquals(
+            DiscordAudioManager.RoutePlan(enterCommunicationMode = true, openSco = true, leaveCommunicationMode = false),
+            DiscordAudioManager.routePlan(DeviceTypes.BLUETOOTH_HEADSET, phoneMicWithBluetooth = false),
+        )
+    }
+
+    @Test
+    fun `a split bluetooth route opens no SCO link and leaves communication mode`() {
+        assertEquals(
+            DiscordAudioManager.RoutePlan(enterCommunicationMode = false, openSco = false, leaveCommunicationMode = true),
+            DiscordAudioManager.routePlan(DeviceTypes.BLUETOOTH_HEADSET, phoneMicWithBluetooth = true),
+        )
+    }
+
+    @Test
+    fun `the split setting leaves every other route unchanged`() {
+        listOf(DeviceTypes.SPEAKERPHONE, DeviceTypes.WIRED_HEADSET, DeviceTypes.EARPIECE).forEach { type ->
+            val expected = DiscordAudioManager.RoutePlan(
+                enterCommunicationMode = true,
+                openSco = false,
+                leaveCommunicationMode = false,
+            )
+            assertEquals(expected, DiscordAudioManager.routePlan(type, phoneMicWithBluetooth = false))
+            assertEquals(expected, DiscordAudioManager.routePlan(type, phoneMicWithBluetooth = true))
+        }
+    }
+
+    @Test
+    fun `teardown leaves the platform mode alone`() {
+        listOf(false, true).forEach { split ->
+            assertEquals(
+                DiscordAudioManager.RoutePlan(enterCommunicationMode = false, openSco = false, leaveCommunicationMode = false),
+                DiscordAudioManager.routePlan(DeviceTypes.INVALID, split),
+            )
+        }
+    }
 }

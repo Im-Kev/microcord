@@ -1,6 +1,7 @@
 package com.discord.rtcconnection
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
@@ -28,6 +29,8 @@ import com.discord.stores.StoreMediaEngine
 import com.discord.stores.StoreMediaSettings
 import com.discord.stores.StoreRtcConnection
 import com.discord.utilities.analytics.SessionHeartbeat
+import com.discord.utilities.cache.SharedPreferencesProvider
+import com.discord.utilities.feature.ClientSettings
 import com.discord.stores.StoreRtcRegion
 import com.discord.stores.StoreStreamRtcConnection
 import com.discord.stores.StoreUser
@@ -555,9 +558,27 @@ class VoiceTransport(
 
         private val subscriptions = mutableListOf<Subscription>()
 
+        /**
+         * Mirrors [ClientSettings.bluetoothPhoneMic] into the router, mid-call included. Held in a
+         * field because `SharedPreferences` only keeps its listeners weakly.
+         */
+        private val preferenceListener =
+            SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+                if (key == ClientSettings.bluetoothPhoneMic.key) applyBluetoothPhoneMic(preferences)
+            }
+
+        private fun applyBluetoothPhoneMic(preferences: SharedPreferences) {
+            val enabled = ClientSettings.bluetoothPhoneMic.get(preferences)
+            handler.post { router?.setPhoneMicWithBluetooth(enabled) }
+        }
+
         fun start() = handler.post {
             val created = DiscordAudioManager(context)
             router = created
+            SharedPreferencesProvider.getOrNull()?.let { preferences ->
+                preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+                created.setPhoneMicWithBluetooth(ClientSettings.bluetoothPhoneMic.get(preferences))
+            }
             subscriptions += created.observeAudioDevices().subscribe(
                 { devices -> dispatcher.schedule { storeAudioManagerV2.updateAudioDevices(devices) } },
                 { error -> AppLog.e(TAG, "failed to observe audio devices", error) },
@@ -601,6 +622,8 @@ class VoiceTransport(
 
         fun release() {
             handler.post {
+                SharedPreferencesProvider.getOrNull()
+                    ?.unregisterOnSharedPreferenceChangeListener(preferenceListener)
                 subscriptions.forEach { it.unsubscribe() }
                 subscriptions.clear()
                 try {
