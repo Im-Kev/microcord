@@ -89,6 +89,13 @@ class DiscordAudioManager(context: Context) {
         val isRoutable: Boolean get() = value >= 0
     }
 
+    /** What [activateDevice] does to the platform for one target; see [routePlan]. */
+    internal data class RoutePlan(
+        val enterCommunicationMode: Boolean,
+        val openSco: Boolean,
+        val leaveCommunicationMode: Boolean,
+    )
+
     /** Our view of the SCO link, including the two in-flight states the platform does not report. */
     enum class BluetoothScoState(val value: Int) {
         INVALID(-1),
@@ -898,13 +905,6 @@ class DiscordAudioManager(context: Context) {
         fun pickDefaultDevice(devices: List<AudioDevice>): DeviceTypes =
             DEVICE_PRIORITY.lastOrNull { devices.getOrNull(it.value)?.isAvailable == true }
                 ?: DeviceTypes.SPEAKERPHONE
-
-        /** What [activateDevice] does to the platform for one target; see [routePlan]. */
-        internal data class RoutePlan(
-            val enterCommunicationMode: Boolean,
-            val openSco: Boolean,
-            val leaveCommunicationMode: Boolean,
-        )
 
         /**
          * The platform side of routing to [deviceType], as a pure function so it can be tested.
