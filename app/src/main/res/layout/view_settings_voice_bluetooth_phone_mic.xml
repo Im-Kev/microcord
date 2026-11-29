@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord addition: inserted under the output volume of widget_settings_voice. -->
+<com.discord.views.CheckedSetting xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/settings_voice_bluetooth_phone_mic_toggle"
+    app:cs_subtext="@string/manticord_voice_bluetooth_phone_mic_help"
+    app:cs_text="@string/manticord_voice_bluetooth_phone_mic"
+    app:cs_view_type="switchview"
+    style="@style/UiKit.CheckedSetting.Themed" />

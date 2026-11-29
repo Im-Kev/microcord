@@ -118,6 +118,8 @@ object ClientSettings {
     val smoothKeyboard = register(BooleanSetting("feature_smooth_keyboard"))
     val maximumRefreshRate = register(BooleanSetting("feature_maximum_refresh_rate", true))
     val folderIconOnly = register(BooleanSetting("feature_folder_icon_only"))
+    /** Calls on Bluetooth play over the media profile and record from the phone mic. Off: the reference route. */
+    val bluetoothPhoneMic = register(BooleanSetting("feature_bluetooth_phone_mic"))
     val cloudSettingsBackup = register(BooleanSetting("feature_cloud_settings_backup", backupPolicy = BackupPolicy.EXCLUDE))
 
     const val CHAT_INPUT_LAYOUT_KEY = "feature_chatbox_customizations_layout"

@@ -148,7 +148,21 @@ class DiscordAudioManager(context: Context) {
     private var savedIsSpeakerphoneOn = false
     private var savedIsMicrophoneMute = false
     private var savedIsBluetoothScoOn = false
+
+    /** Between [setCallActive] `true` and `false`: the only time routing may be touched. */
+    private var callActive = false
+
+    /**
+     * Whether the platform is in `MODE_IN_COMMUNICATION`. Normally equal to [callActive]; a split
+     * Bluetooth route (see [setPhoneMicWithBluetooth]) holds a call in `MODE_NORMAL`.
+     */
     private var inCommunicationMode = false
+
+    /** Manticord addition; see [setPhoneMicWithBluetooth]. */
+    private var phoneMicWithBluetooth = false
+
+    /** Whether the last [activateDevice] routed to Bluetooth through an SCO link. */
+    private var routedOverSco = false
 
     init {
         // Broadcast registration has to happen on the main thread — `registerReceiver` binds the
@@ -244,7 +258,10 @@ class DiscordAudioManager(context: Context) {
         savedIsMicrophoneMute = audioManager.isMicrophoneMute
         savedIsBluetoothScoOn = audioManager.isBluetoothScoOn
 
-        setCommunicationMode(true)
+        // The platform mode is left to `activateDevice` (via `updateAudioDevices` below): a split
+        // Bluetooth route holds the call in `MODE_NORMAL`, and entering communication mode first
+        // would briefly pull the earbuds onto the call profile.
+        synchronized(lock) { callActive = true }
 
         val listener = synchronized(lock) { audioFocusChangeListener }
         if (listener != null) {
@@ -271,11 +288,12 @@ class DiscordAudioManager(context: Context) {
         mediaVolumeObserver?.let(contentResolver::unregisterContentObserver)
         mediaVolumeObserver = null
 
-        // Runs before the mode is dropped: `activateDevice` refuses to touch routing outside
-        // communication mode, and this is what clears the speakerphone flag we set.
+        // Runs before the call is marked inactive: `activateDevice` refuses to touch routing outside
+        // a call, and this is what clears the speakerphone flag we set.
         activateDevice(DeviceTypes.INVALID)
         synchronized(lock) { requestedDevice = DeviceTypes.DEFAULT }
         setCommunicationMode(false)
+        synchronized(lock) { callActive = false }
 
         val listener = synchronized(lock) { audioFocusChangeListener }
         val abandoned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -369,6 +387,32 @@ class DiscordAudioManager(context: Context) {
         if (changed) updateAudioDevices()
     }
 
+    /**
+     * Splits a Bluetooth route: call audio plays on the headset's media profile (A2DP) while the
+     * phone's own microphone records.
+     *
+     * Manticord addition, not in the reference. Normal Bluetooth routing opens an SCO link, which
+     * carries both directions and so always moves the microphone to the headset. With this on, a
+     * Bluetooth route opens no SCO link and holds the call in `MODE_NORMAL` instead of
+     * `MODE_IN_COMMUNICATION`: outside a call mode, Android's routing policy lets voice-communication
+     * playback use A2DP, and with no SCO link the voice-communication microphone is the built-in one.
+     * Routing policy is vendor-modifiable, so this is best-effort per device. Every other route is
+     * unchanged.
+     *
+     * A headset with only its media profile connected also counts as available while this is on.
+     */
+    fun setPhoneMicWithBluetooth(enabled: Boolean) {
+        assertOwnerThread()
+        val (changed, active) = synchronized(lock) {
+            val changed = phoneMicWithBluetooth != enabled
+            phoneMicWithBluetooth = enabled
+            changed to callActive
+        }
+        if (!changed) return
+        AppLog.i(TAG, "setPhoneMicWithBluetooth(enabled=$enabled)")
+        if (active) updateAudioDevices()
+    }
+
     // endregion
 
     // region Device state
@@ -409,6 +453,7 @@ class DiscordAudioManager(context: Context) {
             return
         }
 
+        val split = synchronized(lock) { phoneMicWithBluetooth }
         val profile = headsetProfile
         val activeBluetoothDevice = profile?.let { headset ->
             try {
@@ -418,13 +463,19 @@ class DiscordAudioManager(context: Context) {
             } catch (_: Throwable) {
                 null
             } ?: HiddenBluetoothApi.getActiveDevice(headset)
+                // A split route never opens an audio link, so the connected headset is the
+                // tracked one; without an id a disconnect could not be matched to it.
+                ?: if (split) firstConnectedDevice(headset) else null
         }
 
         val hasHeadset = try {
             val adapter = bluetoothManager?.adapter
-            adapter != null && adapter.isEnabled &&
+            adapter != null && adapter.isEnabled && (
                 adapter.getProfileConnectionState(BluetoothProfile.HEADSET) ==
-                BluetoothAdapter.STATE_CONNECTED
+                    BluetoothAdapter.STATE_CONNECTED ||
+                    split && adapter.getProfileConnectionState(BluetoothProfile.A2DP) ==
+                    BluetoothAdapter.STATE_CONNECTED
+                )
         } catch (_: SecurityException) {
             false
         } catch (_: Throwable) {
@@ -436,11 +487,11 @@ class DiscordAudioManager(context: Context) {
         }
 
         synchronized(lock) {
-            val routedToBluetooth = inCommunicationMode && activeDevice == DeviceTypes.BLUETOOTH_HEADSET
-            // Once routed to Bluetooth, "available" means an audio link exists — the adapter keeps
-            // reporting a connected profile after the SCO link has died. A link that is still being
-            // set up has no audio device yet, and is not evidence that the headset went away.
-            val available = if (routedToBluetooth && !settling) activeBluetoothDevice != null else hasHeadset
+            // Once routed to Bluetooth over SCO, "available" means an audio link exists — the adapter
+            // keeps reporting a connected profile after the SCO link has died. A link that is still
+            // being set up has no audio device yet, and is not evidence that the headset went away.
+            // A split route has no SCO link to check, so the profile state is the answer.
+            val available = if (isRoutedOverSco() && !settling) activeBluetoothDevice != null else hasHeadset
             publishDevices(
                 devices.map { device ->
                     if (device.type != DeviceTypes.BLUETOOTH_HEADSET) {
@@ -475,33 +526,61 @@ class DiscordAudioManager(context: Context) {
     /**
      * Actually routes.
      *
-     * Refuses to do anything outside communication mode: setting `isSpeakerphoneOn` while the
-     * platform is in `MODE_NORMAL` changes routing for whatever else is playing.
+     * Refuses to do anything outside a call: setting `isSpeakerphoneOn` while the platform is in
+     * `MODE_NORMAL` changes routing for whatever else is playing.
      *
-     * Reference: `DiscordAudioManager.b(DeviceTypes)`.
+     * A split Bluetooth route ([setPhoneMicWithBluetooth]) leaves communication mode only after the
+     * SCO link and speakerphone are released, so neither change lands on another app's audio; every
+     * other route enters it before routing, as the platform expects of an SCO request.
+     *
+     * Reference: `DiscordAudioManager.b(DeviceTypes)`; the split route is a Manticord addition.
      */
     private fun activateDevice(deviceType: DeviceTypes) {
-        val active = synchronized(lock) { inCommunicationMode }
+        val (active, plan) = synchronized(lock) {
+            callActive to routePlan(deviceType, phoneMicWithBluetooth)
+        }
         if (!active) {
             AppLog.w(TAG, "Unable to activate audio output outside Discord-requested communication mode")
             return
         }
 
-        if (deviceType == DeviceTypes.BLUETOOTH_HEADSET) startBluetoothSco() else stopBluetoothSco()
+        if (plan.enterCommunicationMode) setCommunicationMode(true)
+
+        if (plan.openSco) startBluetoothSco() else stopBluetoothSco()
 
         val speakerphone = deviceType == DeviceTypes.SPEAKERPHONE
         if (audioManager.isSpeakerphoneOn != speakerphone) {
             audioManager.isSpeakerphoneOn = speakerphone
         }
 
+        if (plan.leaveCommunicationMode) setCommunicationMode(false)
+
         synchronized(lock) {
             activeDevice = deviceType
+            routedOverSco = plan.openSco
             activeDeviceSubject.onNext(deviceType)
         }
         AppLog.i(TAG, "Activated device: $deviceType")
     }
 
+    /**
+     * Must hold [lock]. In a call on Bluetooth through an SCO link, rather than a split route.
+     *
+     * Reads how the route was *made*, not the current setting: right after the setting is turned
+     * off, the split route is still in place and has no audio link to judge it by.
+     */
+    private fun isRoutedOverSco(): Boolean = callActive && routedOverSco
+
+    private fun firstConnectedDevice(headset: BluetoothHeadset): BluetoothDevice? = try {
+        headset.connectedDevices?.firstOrNull()
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Throwable) {
+        null
+    }
+
     private fun setCommunicationMode(enabled: Boolean) {
+        if (synchronized(lock) { inCommunicationMode } == enabled && enabled) return
         try {
             audioManager.mode =
                 if (enabled) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
@@ -592,7 +671,7 @@ class DiscordAudioManager(context: Context) {
                     stopBluetoothSco()
                     when (previous) {
                         BluetoothScoState.ON -> {
-                            if (synchronized(lock) { inCommunicationMode } && !scoReopenAttempted) {
+                            if (synchronized(lock) { isRoutedOverSco() } && !scoReopenAttempted) {
                                 AppLog.i(TAG, "SCO off detected directly from ON. Refreshing Bluetooth device")
                                 scoReopenAttempted = true
                                 startBluetoothSco()
@@ -702,10 +781,14 @@ class DiscordAudioManager(context: Context) {
             )
             when (state) {
                 BluetoothProfileConnectionState.Disconnected -> {
-                    val trackedId = synchronized(lock) {
-                        devices.getOrNull(DeviceTypes.BLUETOOTH_HEADSET.value)?.id
+                    val (trackedId, split) = synchronized(lock) {
+                        devices.getOrNull(DeviceTypes.BLUETOOTH_HEADSET.value)?.id to phoneMicWithBluetooth
                     }
-                    if (trackedId != null && update.device?.address() == trackedId) {
+                    // A split route may track a media-only headset with no id; re-deriving is
+                    // safe there because it only moves the call if no headset is left.
+                    if (trackedId != null && update.device?.address() == trackedId ||
+                        trackedId == null && split
+                    ) {
                         updateAudioDevices()
                     }
                 }
@@ -750,7 +833,9 @@ class DiscordAudioManager(context: Context) {
             "activeDevice" to activeDevice.name,
             "requestedDevice" to requestedDevice.name,
             "scoState" to scoState.name,
+            "callActive" to callActive,
             "inCommunicationMode" to inCommunicationMode,
+            "phoneMicWithBluetooth" to phoneMicWithBluetooth,
             "hasTelephony" to hasTelephony,
             "hasHeadsetProfile" to (headsetProfile != null),
             "availableDevices" to devices.filter { it.isAvailable }.map { it.type.name },
@@ -813,6 +898,31 @@ class DiscordAudioManager(context: Context) {
         fun pickDefaultDevice(devices: List<AudioDevice>): DeviceTypes =
             DEVICE_PRIORITY.lastOrNull { devices.getOrNull(it.value)?.isAvailable == true }
                 ?: DeviceTypes.SPEAKERPHONE
+
+        /** What [activateDevice] does to the platform for one target; see [routePlan]. */
+        internal data class RoutePlan(
+            val enterCommunicationMode: Boolean,
+            val openSco: Boolean,
+            val leaveCommunicationMode: Boolean,
+        )
+
+        /**
+         * The platform side of routing to [deviceType], as a pure function so it can be tested.
+         *
+         * Every routable target enters communication mode and only Bluetooth opens SCO, as in the
+         * reference. A split Bluetooth route ([setPhoneMicWithBluetooth]) instead opens no SCO link
+         * and leaves communication mode. `INVALID`, the teardown target, leaves the mode to
+         * `endCall`.
+         */
+        @JvmStatic
+        internal fun routePlan(deviceType: DeviceTypes, phoneMicWithBluetooth: Boolean): RoutePlan {
+            val split = phoneMicWithBluetooth && deviceType == DeviceTypes.BLUETOOTH_HEADSET
+            return RoutePlan(
+                enterCommunicationMode = deviceType.isRoutable && !split,
+                openSco = deviceType == DeviceTypes.BLUETOOTH_HEADSET && !split,
+                leaveCommunicationMode = split,
+            )
+        }
 
         /**
          * The four routing targets with nothing known about them yet.
