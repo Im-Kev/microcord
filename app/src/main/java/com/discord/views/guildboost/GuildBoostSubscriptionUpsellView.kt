@@ -85,7 +85,7 @@ class GuildBoostSubscriptionUpsellView @JvmOverloads constructor(
         )
         applyMarkup(text, BOLD_PATTERN) { StyleSpan(Typeface.BOLD) }
         applyMarkup(text, STRIKETHROUGH_PATTERN) {
-            arrayOf(StrikethroughSpan(), ForegroundColorSpan(ColorCompat.getThemedColor(context, R.attr.colorHeaderSecondary)))
+            arrayOf<android.text.style.CharacterStyle>(StrikethroughSpan(), ForegroundColorSpan(ColorCompat.getThemedColor(context, R.attr.colorHeaderSecondary)))
         }
         return text
     }
