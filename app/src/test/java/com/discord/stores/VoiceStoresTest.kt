@@ -5,8 +5,10 @@ import com.discord.api.voice.state.VoiceState
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
 import com.discord.models.domain.ModelCall
 import com.discord.models.domain.ModelPayload
+import com.discord.models.member.GuildMember
 import com.discord.models.user.CoreUser
 import com.discord.stores.updates.ObservationDeck
+import com.discord.utilities.persister.Persister
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
 import java.lang.reflect.Proxy
@@ -15,7 +17,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import rx.plugins.RxJavaHooks
 import rx.schedulers.TestScheduler
 
 /**
@@ -180,21 +185,34 @@ class VoiceStoresTest {
             onStopRingingWithoutCall = {},
         )
 
-        store.handleConnectionOpen()
-        store.ring(20L, listOf(99L))
-        assertTrue(rings.isEmpty())
+        // StoreCalls observes on the computation scheduler. Drain it once per event.
+        val scheduler = TestScheduler()
+        val previous = RxJavaHooks.getOnComputationScheduler()
+        RxJavaHooks.setOnComputationScheduler { scheduler }
+        try {
+            store.handleConnectionOpen()
+            store.ring(20L, listOf(99L))
+            scheduler.triggerActions()
+            assertTrue(rings.isEmpty())
 
-        store.handleCallCreateOrUpdate(ModelCall(channelId = 20L, messageId = 30L))
-        assertEquals(listOf(Triple(20L, 30L, listOf(99L))), rings)
+            store.handleCallCreateOrUpdate(ModelCall(channelId = 20L, messageId = 30L))
+            scheduler.triggerActions()
+            assertEquals(listOf(Triple(20L, 30L, listOf(99L))), rings)
+        } finally {
+            RxJavaHooks.setOnComputationScheduler(previous)
+        }
     }
 
     // endregion
 
     // region StoreCallsIncoming
 
+    @get:Rule val cacheDirectory = TemporaryFolder()
+
     @Test
     fun incomingCallTracksOurOwnRingingEntryOnly() {
         val harness = Harness()
+        Persister.init(cacheDirectory.root)
         val users = StoreUser(dispatcher = harness.dispatcher, observationDeck = harness.deck)
         val store = StoreCallsIncoming(harness.dispatcher, users, harness.deck)
         harness.register(users, store)
@@ -214,6 +232,7 @@ class VoiceStoresTest {
     @Test
     fun callDeleteClearsAnIncomingRing() {
         val harness = Harness()
+        Persister.init(cacheDirectory.root)
         val users = StoreUser(dispatcher = harness.dispatcher, observationDeck = harness.deck)
         val store = StoreCallsIncoming(harness.dispatcher, users, harness.deck)
         harness.register(users, store)
@@ -482,7 +501,8 @@ class VoiceStoresTest {
         isRinging = false,
         streams = null,
         isMe = isMe,
-        guildMember = null,
+        // A connected guild member resolves its display name locally, without the singleton DM store.
+        guildMember = voiceState?.let { GuildMember().copy(guildId = it.guildId ?: 0L, userId = ME_ID, nick = "Guild nick") },
         watchingStream = null,
         streamContext = null,
         isBooster = false,

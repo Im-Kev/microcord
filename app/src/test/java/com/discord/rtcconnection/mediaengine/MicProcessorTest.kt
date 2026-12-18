@@ -70,11 +70,17 @@ class MicProcessorTest {
     private fun amplitude(hz: Int, settings: MicOptions, peak: Int = 2000): Double {
         val processor = MicProcessor(48000)
         val block = ShortArray(480)
-        repeat(100) {
-            for (i in block.indices) block[i] = (peak * sin(2 * PI * hz * i / 48000)).toInt().toShort()
+        // Preserve phase across 10 ms buffers. Resetting it would turn 30 Hz into a 100 Hz buzz.
+        var power = 0.0
+        repeat(200) { frame ->
+            for (i in block.indices) {
+                val t = (frame * block.size + i) / 48000.0
+                block[i] = (peak * sin(2 * PI * hz * t)).toInt().toShort()
+            }
             processor.process(block, block.size, settings)
+            if (frame >= 100) power += block.sumOf { it.toDouble() * it }
         }
-        return sqrt(block.sumOf { it.toDouble() * it } / block.size)
+        return sqrt(power / 48000)
     }
 
     @Test
