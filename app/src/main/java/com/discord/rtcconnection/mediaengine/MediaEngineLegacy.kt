@@ -1,11 +1,14 @@
 package com.discord.rtcconnection.mediaengine
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.annotation.AnyThread
 import co.discord.media_engine.RtcRegion
 import co.discord.media_engine.VideoInputDeviceDescription
 import com.discord.app.AppLog
 import com.discord.rtcconnection.Codec
+import com.discord.utilities.cache.SharedPreferencesProvider
+import com.discord.utilities.feature.ClientSettings
 import com.hammerandchisel.libdiscord.Discord
 import java.util.Locale
 import org.webrtc.Logging
@@ -49,6 +52,18 @@ class MediaEngineLegacy(
      * first one parks its half here for the second one to complete.
      */
     private var pendingEchoCancellationInfo: MediaEngine.EchoCancellationInfo? = null
+
+    /**
+     * Manticord: mirrors [ClientSettings.inputVolume] into the engine, mid-call included. Held in a
+     * field because `SharedPreferences` only keeps its listeners weakly.
+     */
+    private val inputVolumeListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+            if (key == ClientSettings.inputVolume.key) {
+                val volume = inputVolumeScale(ClientSettings.inputVolume.get(preferences))
+                mediaEngineThreadExecutor.run { nativeEngine?.setMicVolume(volume) }
+            }
+        }
 
     override fun prepare(): Observable<Unit> {
         if (supportedVideoCodecs != null) return Observable.just(Unit)
@@ -335,6 +350,10 @@ class MediaEngineLegacy(
             }
             engine.setAudioInputEnabled(audioInputEnabled)
             engine.applyLocalVoiceStatusListener()
+            SharedPreferencesProvider.getOrNull()?.let { preferences ->
+                preferences.registerOnSharedPreferenceChangeListener(inputVolumeListener)
+                engine.setMicVolume(inputVolumeScale(ClientSettings.inputVolume.get(preferences)))
+            }
             nativeEngine = engine
         } catch (e: ExceptionInInitializerError) {
             AppLog.e(TAG, "Unable to initialize voice engine.", e)
@@ -367,7 +386,12 @@ class MediaEngineLegacy(
         private const val FIRST_VIDEO_PAYLOAD_TYPE = 101
         private const val MAX_OUTPUT_VOLUME = 300f
         private const val MAX_VOLUME_PERCENT = 100f
+        private const val MAX_INPUT_VOLUME_PERCENT = 200
         private const val SPEAKING_FLAG = 1
 
+        /** Input volume percent → the engine's linear microphone gain, where 1 is unchanged. */
+        @JvmStatic
+        internal fun inputVolumeScale(percent: Int): Float =
+            percent.coerceIn(0, MAX_INPUT_VOLUME_PERCENT) / MAX_VOLUME_PERCENT
     }
 }

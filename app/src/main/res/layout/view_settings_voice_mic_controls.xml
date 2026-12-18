@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord addition: input volume and mic test, inserted under the input sensitivity of widget_settings_voice. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/settings_voice_input_volume_wrap"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/drawable_bg_settings_item"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:labelFor="@+id/settings_voice_input_volume"
+                android:text="@string/form_label_input_volume"
+                android:textColor="?attr/primary_100"
+                android:textSize="@dimen/uikit_textsize_large"
+                style="@style/UiKit.TextView" />
+
+            <TextView
+                android:id="@+id/settings_voice_input_volume_value"
+                android:importantForAccessibility="no"
+                android:textColor="?attr/primary_300"
+                android:textSize="@dimen/uikit_textsize_medium"
+                style="@style/UiKit.TextView" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/settings_voice_input_volume"
+            android:layout_marginTop="4dp"
+            android:max="200"
+            style="@style/UiKit.SeekBar" />
+    </LinearLayout>
+
+    <View
+        android:layout_marginTop="0dp"
+        style="@style/UiKit.Settings.Divider" />
+
+    <RelativeLayout
+        android:id="@+id/settings_voice_mic_test_wrap"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/drawable_bg_settings_item"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/settings_voice_mic_test_title"
+            android:layout_alignBaseline="@+id/settings_voice_mic_test_button"
+            android:layout_alignParentStart="true"
+            android:layout_toStartOf="@+id/settings_voice_mic_test_button"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/user_settings_voice_mic_test_title"
+            android:textColor="?attr/primary_100"
+            android:textSize="@dimen/uikit_textsize_large"
+            style="@style/UiKit.TextView" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/settings_voice_mic_test_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/user_settings_voice_mic_test_button_inactive"
+            android:textColor="?attr/primary_100"
+            android:textSize="@dimen/uikit_textsize_medium"
+            app:icon="?attr/ic_mic"
+            app:iconTint="?attr/primary_100"
+            style="@style/UiKit.Material.Button.White.Outline" />
+
+        <TextView
+            android:id="@+id/settings_voice_mic_test_description"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@+id/settings_voice_mic_test_button"
+            android:layout_marginTop="4dp"
+            android:text="@string/manticord_voice_mic_test_description"
+            android:textColor="?attr/primary_300"
+            android:textSize="@dimen/uikit_textsize_medium"
+            style="@style/UiKit.TextView" />
+
+        <ProgressBar
+            android:id="@+id/settings_voice_mic_test_level"
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_below="@+id/settings_voice_mic_test_description"
+            android:layout_marginTop="12dp"
+            android:contentDescription="@string/user_settings_voice_mic_test_voice_caption"
+            android:max="100"
+            android:progressDrawable="@drawable/drawable_mic_test_level"
+            android:visibility="gone"
+            style="?android:attr/progressBarStyleHorizontal" />
+
+        <TextView
+            android:id="@+id/settings_voice_mic_test_caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@+id/settings_voice_mic_test_level"
+            android:layout_marginTop="8dp"
+            android:text="@string/user_settings_voice_mic_test_voice_caption"
+            android:textColor="?attr/primary_300"
+            android:textSize="@dimen/uikit_textsize_small"
+            android:visibility="gone"
+            style="@style/UiKit.TextView" />
+    </RelativeLayout>
+
+    <View
+        android:layout_marginTop="0dp"
+        style="@style/UiKit.Settings.Divider" />
+</LinearLayout>

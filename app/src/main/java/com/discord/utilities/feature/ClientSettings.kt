@@ -120,6 +120,8 @@ object ClientSettings {
     val folderIconOnly = register(BooleanSetting("feature_folder_icon_only"))
     /** Calls on Bluetooth play over the media profile and record from the phone mic. Off: the reference route. */
     val bluetoothPhoneMic = register(BooleanSetting("feature_bluetooth_phone_mic"))
+    /** Microphone gain in percent (0..200, 100 = unchanged), applied by the voice engine and the mic test. */
+    val inputVolume = register(IntSetting("feature_input_volume", 100))
     val cloudSettingsBackup = register(BooleanSetting("feature_cloud_settings_backup", backupPolicy = BackupPolicy.EXCLUDE))
 
     const val CHAT_INPUT_LAYOUT_KEY = "feature_chatbox_customizations_layout"

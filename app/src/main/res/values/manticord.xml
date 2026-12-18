@@ -282,4 +282,7 @@
     <string name="manticord_super_reaction_toggle">Super Reaction</string>
     <string name="manticord_voice_bluetooth_phone_mic">Use phone microphone with Bluetooth</string>
     <string name="manticord_voice_bluetooth_phone_mic_help">Plays calls on Bluetooth earbuds in media quality and records from the phone\'s microphone. Works best with earbuds in; some phones may still play calls from the speaker.</string>
+    <string name="manticord_voice_mic_test_description">Say something and hear your microphone played straight back, with your input volume applied. Use headphones, or the speaker will feed back.</string>
+    <string name="manticord_voice_mic_test_in_call">Leave the voice channel to run a mic test.</string>
+    <string name="manticord_voice_mic_test_failed">Couldn\'t open the microphone.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.discord.widgets.settings
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,12 +20,15 @@ import androidx.core.widget.NestedScrollView
 import com.discord.R
 import com.discord.app.AppBottomSheet
 import com.discord.app.AppFragment
+import com.discord.app.AppToast
 import com.discord.app.AppViewModel
 import com.discord.app.appViewModels
 import com.discord.databinding.ViewSettingsVoiceBluetoothPhoneMicBinding
+import com.discord.databinding.ViewSettingsVoiceMicControlsBinding
 import com.discord.rtcconnection.mediaengine.MediaEngine
 import com.discord.rtcconnection.mediaengine.MediaEngineConnection
 import com.discord.rtcconnection.mediaengine.KrispAvailability
+import com.discord.rtcconnection.mediaengine.MediaEngineLegacy
 import com.discord.stores.StoreMediaSettings
 import com.discord.stores.StoreStream
 import com.discord.utilities.accessibility.AccessibilityUtils
@@ -34,10 +38,12 @@ import com.discord.utilities.feature.ClientSettings
 import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.ui
 import com.discord.utilities.voice.DiscordOverlayService
+import com.discord.utilities.voice.MicTestLoopback
 import com.discord.views.CheckedSetting
 import rx.Observable
 import rx.functions.Action1
 import rx.subjects.BehaviorSubject
+import java.text.NumberFormat
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -84,6 +90,8 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
     private lateinit var krispInfo: TextView
     private lateinit var krispVadToggle: CheckedSetting
     private lateinit var sidechainCompressionToggle: CheckedSetting
+    private var micControls: ViewSettingsVoiceMicControlsBinding? = null
+    private var micTest: MicTestLoopback? = null
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
@@ -129,6 +137,7 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
         krispInfo.movementMethod = LinkMovementMethod.getInstance()
         configureOverlayToggle()
         addBluetoothPhoneMicToggle(view)
+        addMicControls(view)
 
         listOf(
             view.findViewById<View>(R.id.settings_voice_input_header),
@@ -356,6 +365,110 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
         toggle.setOnCheckedListener(
             Action1 { checked -> ClientSettings.bluetoothPhoneMic.set(preferences, checked) },
         )
+    }
+
+    /**
+     * Manticord addition: Input Volume and a Discord-style Mic Test, placed under the input
+     * sensitivity. Input Volume is read by the voice engine directly (see `MediaEngineLegacy`), so a
+     * change applies mid-call; the mic test is [MicTestLoopback] and refuses to run during a call,
+     * when the engine already holds the microphone.
+     */
+    private fun addMicControls(view: View) {
+        val anchor = view.findViewById<View>(R.id.settings_voice_sensitivity_wrap)
+        val parent = anchor.parent as ViewGroup
+        val binding = ViewSettingsVoiceMicControlsBinding.inflate(layoutInflater, parent, false)
+        parent.addView(binding.root, parent.indexOfChild(anchor) + 1)
+        micControls = binding
+
+        val preferences = SharedPreferencesProvider.get()
+        val volume = ClientSettings.inputVolume.get(preferences)
+        binding.settingsVoiceInputVolume.progress = volume
+        binding.settingsVoiceInputVolumeValue.text = formatPercent(volume)
+        binding.settingsVoiceInputVolume.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    binding.settingsVoiceInputVolumeValue.text = formatPercent(progress)
+                    ClientSettings.inputVolume.set(preferences, progress)
+                    micTest?.setGain(MediaEngineLegacy.inputVolumeScale(progress))
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            },
+        )
+        binding.settingsVoiceMicTestButton.setOnClickListener { toggleMicTest() }
+        renderMicTest(testing = false)
+    }
+
+    private fun toggleMicTest() {
+        if (micTest != null) {
+            stopMicTest()
+            return
+        }
+        if (StoreStream.getVoiceChannelSelected().getSelectedVoiceChannelId() > 0L) {
+            AppToast.show(this, R.string.manticord_voice_mic_test_in_call)
+            return
+        }
+        requestMicrophone(null) { startMicTest() }
+    }
+
+    // Only reached through requestMicrophone's success callback, so RECORD_AUDIO is granted.
+    @SuppressLint("MissingPermission")
+    private fun startMicTest() {
+        val binding = micControls ?: return
+        if (micTest != null) return
+        val test = MicTestLoopback { level -> binding.root.post { showMicLevel(level) } }
+        test.setGain(
+            MediaEngineLegacy.inputVolumeScale(ClientSettings.inputVolume.get(SharedPreferencesProvider.get())),
+        )
+        if (!test.start()) {
+            AppToast.show(this, R.string.manticord_voice_mic_test_failed)
+            return
+        }
+        micTest = test
+        renderMicTest(testing = true)
+    }
+
+    private fun stopMicTest() {
+        val test = micTest ?: return
+        micTest = null
+        test.stop()
+        renderMicTest(testing = false)
+    }
+
+    private fun renderMicTest(testing: Boolean) {
+        val binding = micControls ?: return
+        binding.settingsVoiceMicTestButton.setText(
+            if (testing) {
+                R.string.user_settings_voice_mic_test_button_active
+            } else {
+                R.string.user_settings_voice_mic_test_button_inactive
+            },
+        )
+        binding.settingsVoiceMicTestLevel.isVisible = testing
+        binding.settingsVoiceMicTestCaption.isVisible = testing
+        if (!testing) binding.settingsVoiceMicTestLevel.progress = 0
+    }
+
+    private fun showMicLevel(levelDbfs: Float) {
+        if (micTest == null) return
+        micControls?.settingsVoiceMicTestLevel?.progress = (levelDbfs + SENSITIVITY_DBFS_OFFSET).roundToInt()
+    }
+
+    private fun formatPercent(percent: Int): String =
+        NumberFormat.getPercentInstance().format(percent / 100.0)
+
+    override fun onPause() {
+        // The loop holds the microphone and plays to the speaker; never leave it running unseen.
+        stopMicTest()
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        stopMicTest()
+        micControls = null
+        super.onDestroyView()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
