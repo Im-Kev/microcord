@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"
+            app:navigationIcon="?attr/ic_action_bar_back" app:navigationContentDescription="@string/back"
+            app:title="@string/voice_and_video" app:subtitle="@string/user_settings" />
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:id="@+id/settings_voice_input_header" style="@style/UiKit.Settings.Item.Header"
+                android:text="@string/mic_bluetooth_title" />
+            <include android:id="@+id/bluetooth_route" layout="@layout/view_settings_voice_bluetooth_phone_mic" />
+            <include android:id="@+id/microphone" layout="@layout/mic_controls" />
+
+            <TextView android:id="@+id/settings_voice_processing_header" style="@style/UiKit.Settings.Item.Header"
+                android:text="@string/form_label_voice_processing" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_gain_control_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/automatic_gain_control" app:cs_subtext="@string/user_settings_automatic_gain_control" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_echo_cancellation_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/echo_cancellation" />
+
+            <TextView android:id="@+id/settings_voice_noise_header" style="@style/UiKit.Settings.Item.Header"
+                android:text="@string/noise_suppression" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_noise_krisp"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="radio"
+                app:cs_text="@string/user_settings_noise_cancellation_krisp" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_noise_standard"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="radio"
+                app:cs_text="@string/user_settings_noise_cancellation_standard" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_noise_none"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="radio"
+                app:cs_text="@string/user_settings_noise_cancellation_disabled" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_noise_suppression_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/noise_suppression" app:cs_subtext="@string/user_settings_noise_cancellation_description" />
+            <include android:id="@+id/reduction" layout="@layout/mic_slider" />
+            <TextView android:id="@+id/settings_voice_krisp_footer" style="@style/UiKit.Settings.Item.SubText"
+                android:text="@string/noise_cancellation_popout_footer" />
+            <TextView android:id="@+id/settings_voice_krisp_info" style="@style/UiKit.Settings.Item.Icon"
+                android:text="@string/learn_more_link" app:drawableStartCompat="?attr/ic_krisp_logo" />
+
+            <TextView style="@style/UiKit.Settings.Item.Header" android:text="@string/form_label_input" />
+            <LinearLayout android:id="@+id/settings_voice_mode" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView style="@style/UiKit.Settings.Item.Label" android:text="@string/form_label_input_mode"
+                    app:drawableEndCompat="?attr/ic_navigate_next" />
+                <TextView android:id="@+id/settings_voice_mode_value" style="@style/UiKit.Settings.Item.Addition" />
+            </LinearLayout>
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_auto_vad_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/form_label_automatic_vad_mobile" />
+            <LinearLayout android:id="@+id/settings_voice_sensitivity_wrap" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView style="@style/UiKit.Settings.Item.Label" android:text="@string/form_label_input_sensitivty"
+                    android:labelFor="@id/settings_voice_sensitivity_manual" />
+                <SeekBar android:id="@+id/settings_voice_sensitivity_manual" style="@style/UiKit.SeekBar"
+                    android:layout_height="48dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
+                    android:progressDrawable="@drawable/drawable_voice_sensitivity_progress" />
+            </LinearLayout>
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_krisp_vad_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/advanced_voice_activity" app:cs_subtext="@string/user_settings_disable_advanced_voice_activity" />
+
+            <TextView android:id="@+id/settings_voice_output_header" style="@style/UiKit.Settings.Item.Header"
+                android:text="@string/form_label_output" />
+            <TextView style="@style/UiKit.Settings.Item.Label" android:text="@string/form_label_volume"
+                android:labelFor="@id/settings_voice_output_volume" />
+            <SeekBar android:id="@+id/settings_voice_output_volume" style="@style/UiKit.SeekBar"
+                android:layout_height="48dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_sidechain_compression_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/sidechain_compression" app:cs_subtext="@string/sidechain_compression_description" />
+
+            <TextView android:id="@+id/settings_voice_overlay_header" style="@style/UiKit.Settings.Item.Header"
+                android:text="@string/settings_games_overlay" />
+            <com.discord.views.CheckedSetting android:id="@+id/settings_voice_overlay_toggle"
+                style="@style/UiKit.CheckedSetting.Themed" app:cs_view_type="switchview"
+                app:cs_text="@string/overlay_mobile_toggle_label" app:cs_subtext="@string/overlay_mobile_toggle_desc" />
+            <TextView android:id="@+id/settings_voice_advanced_header" style="@style/UiKit.Settings.Item.Header"
+                android:text="@string/settings_advanced" />
+            <com.discord.utilities.view.text.LinkifiedTextView android:id="@+id/settings_voice_video_troubleshooting_guide"
+                style="@style/UiKit.Settings.Item.SubText" android:text="@string/form_help_voice_video_troubleshooting_guide" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

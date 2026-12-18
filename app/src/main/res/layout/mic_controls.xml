@@ -36,6 +36,5 @@
         <include android:id="@+id/hold" layout="@layout/mic_slider" />
         <include android:id="@+id/release" layout="@layout/mic_slider" />
     </LinearLayout>
-    <include android:id="@+id/reduction" layout="@layout/mic_slider" />
     <View style="@style/UiKit.Settings.Divider" />
 </LinearLayout>

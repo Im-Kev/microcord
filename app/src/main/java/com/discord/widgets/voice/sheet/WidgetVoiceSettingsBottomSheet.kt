@@ -131,8 +131,8 @@ class WidgetVoiceSettingsBottomSheet : AppBottomSheet() {
         // The menu carries voice settings at the top of its one group; the drawer ends with it.
         listOf(binding.voiceSettingsMenuVoiceSettings, binding.voiceSettingsVoiceSettingsRow).forEach { row ->
             row.bind(
-                label = R.string.voice_settings,
-                sublabel = R.string.voice_panel_voice_settings_subtitle,
+                label = R.string.mic_bluetooth_title,
+                sublabel = R.string.mic_call_link,
                 icon = R.drawable.ic_settings_24dp,
             ) { navigate { context -> WidgetSettingsVoice.launch(context) } }
         }

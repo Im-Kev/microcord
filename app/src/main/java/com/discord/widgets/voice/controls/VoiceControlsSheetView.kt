@@ -164,9 +164,9 @@ class VoiceControlsSheetView @JvmOverloads constructor(
         configureInvites(model, onInviteClick)
         bindNoiseOptions(model.voiceSettings.noiseProcessing, onNoiseProcessingSelect)
         voiceSettingsRow.bindRow(
-            label = R.string.voice_settings,
+            label = R.string.mic_bluetooth_title,
             icon = R.drawable.ic_settings_24dp,
-            sublabel = R.string.voice_panel_voice_settings_subtitle,
+            sublabel = R.string.mic_call_link,
         ) { onVoiceSettingsClick() }
     }
 

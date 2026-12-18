@@ -1,4 +1,6 @@
 <resources>
+    <string name="mic_bluetooth_title">Microphone &amp; Bluetooth</string>
+    <string name="mic_call_link">Voice settings, noise gate and mic gain</string>
     <string name="mic_record">Record 4 seconds</string>
     <string name="mic_stop">Stop test</string>
     <string name="mic_ready">Record a phrase, then adjust the sound as it loops. The clip stays in memory for up to one minute.</string>

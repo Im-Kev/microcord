@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment
 import com.discord.R
 import com.discord.app.AppFragment
 import com.discord.app.appViewModels
+import com.discord.databinding.MicSettingsShortcutBinding
 import com.discord.databinding.WidgetSettingsBinding
 import com.discord.models.user.MeUser
 import com.discord.stores.StoreStream
@@ -61,6 +62,12 @@ class WidgetSettings : AppFragment(R.layout.widget_settings) {
         _binding = WidgetSettingsBinding.bind(view)
         configureToolbar()
         hideUnavailableRows()
+
+        // Keep a direct entry near Set Status as well as the usual Voice & Video row.
+        val settingsRows = binding.setStatusContainer.parent as ViewGroup
+        val micShortcut = MicSettingsShortcutBinding.inflate(layoutInflater, settingsRows, false).root
+        settingsRows.addView(micShortcut, settingsRows.indexOfChild(binding.setStatusContainer) + 1)
+        micShortcut.setOnClickListener { SettingsNavigation.push(this, WidgetSettingsVoice()) }
 
         binding.setStatusContainer.apply {
             contentDescription = getString(R.string.set_status)

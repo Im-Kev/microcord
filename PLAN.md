@@ -81,6 +81,9 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   recorder before its JNI handoff, preserving native mute, PTT and encoding.
   Voice & Video replays a private four-second sample through the same processor.
   Krisp, software echo cancellation and voice activation are call-only.
+  The Microphone & Bluetooth shortcut, Voice & Video row and in-call menu share
+  a static audio settings layout so the microphone and routing controls are also
+  present when Settings search builds its index.
 - Native provenance and verification are documented under
   [third_party/webrtc-discord-333.5](third_party/webrtc-discord-333.5/README.md).
   The obsolete 126.21 bridge and extractor have been removed; their provenance

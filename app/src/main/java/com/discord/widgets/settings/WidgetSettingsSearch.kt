@@ -95,6 +95,17 @@ class WidgetSettingsSearch : AppFragment(R.layout.widget_settings_search) {
                 val name = settings.findViewById<TextView>(routeId).text.toString()
                 // A settings page's onCreateView only inflates its content layout.
                 val layout = runCatching { newPage().onCreateView(inflater, null, null) }.getOrNull()
+                if (routeId == R.id.voice && layout != null) {
+                    // Slider titles normally get their live values when the fragment is bound.
+                    val voice = com.discord.databinding.WidgetVoiceAudioSettingsBinding.bind(layout)
+                    with(voice.microphone) {
+                        gain.label.setText(R.string.mic_gain)
+                        cut.label.setText(R.string.mic_cut)
+                        warmth.label.setText(R.string.mic_warmth)
+                        presence.label.setText(R.string.mic_presence)
+                    }
+                    voice.reduction.label.setText(R.string.mic_reduction)
+                }
                 val rows = layout?.let { rows(it, IntArray(0), mutableListOf()) }.orEmpty()
                 listOf(Entry(name, null, routeId, null, name.lowercase())) +
                     rows.distinctBy { it.title }.map { Entry(it.title, name, routeId, it.path, "${it.title} ${it.detail} $name".lowercase()) }

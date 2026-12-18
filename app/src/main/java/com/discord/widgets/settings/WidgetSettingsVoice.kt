@@ -8,17 +8,15 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.method.LinkMovementMethod
 import android.view.View
-import android.view.ViewGroup
 import androidx.core.view.isVisible
 import android.widget.SeekBar
 import androidx.annotation.IdRes
 import androidx.core.widget.NestedScrollView
 import com.discord.R
-import com.discord.databinding.WidgetSettingsVoiceBinding
+import com.discord.databinding.WidgetVoiceAudioSettingsBinding
 import com.discord.databinding.WidgetSettingsVoiceInputModeBinding
 import com.discord.app.AppBottomSheet
 import com.discord.app.AppFragment
-import com.discord.databinding.ViewSettingsVoiceBluetoothPhoneMicBinding
 import com.discord.rtcconnection.mediaengine.MediaEngineConnection
 import com.discord.rtcconnection.mediaengine.KrispAvailability
 import com.discord.stores.StoreMediaSettings
@@ -49,9 +47,9 @@ import kotlin.math.roundToInt
  * [KrispAvailability.isAvailable]; without them a lone suppression switch stands in, which is the
  * fallback the reference uses when the engine reports Krisp unsupported.
  */
-class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
+class WidgetSettingsVoice : AppFragment(R.layout.widget_voice_audio_settings) {
 
-    private var bound: WidgetSettingsVoiceBinding? = null
+    private var bound: WidgetVoiceAudioSettingsBinding? = null
     private val binding get() = checkNotNull(bound)
     private var panel: MicPanel? = null
     private var pendingPreview: (() -> Unit)? = null
@@ -62,7 +60,7 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
         setActionBarDisplayHomeAsUpEnabled()
         SettingsNavigation.bindBack(this)
 
-        bound = WidgetSettingsVoiceBinding.bind(view)
+        bound = WidgetVoiceAudioSettingsBinding.bind(view)
         panel = MicPanel(binding) { start ->
             requestMicrophone(null) {
                 if (bound?.root === view) {
@@ -82,7 +80,11 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
         )
         binding.settingsVoiceKrispInfo.movementMethod = LinkMovementMethod.getInstance()
         configureOverlayToggle()
-        addBluetoothPhoneMicToggle(view)
+        val preferences = SharedPreferencesProvider.get()
+        binding.bluetoothRoute.root.apply {
+            setChecked(ClientSettings.bluetoothPhoneMic.get(preferences), false)
+            setOnCheckedListener { checked -> ClientSettings.bluetoothPhoneMic.set(preferences, checked) }
+        }
 
         listOf(
             binding.settingsVoiceInputHeader,
@@ -204,11 +206,7 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
 
         // The private recording test works in either mode. Manual VAD remains editable
         // without opening the microphone or subscribing to the native audio input.
-        binding.settingsVoiceSensitivityTestButton.isVisible = false
         binding.settingsVoiceSensitivityWrap.isVisible = vad && !config.automaticVad
-        binding.settingsVoiceSensitivityTestingContainer.isVisible = true
-        binding.settingsVoiceSensitivityAutomatic.isVisible = false
-        binding.settingsVoiceSensitivityLabel.isVisible = false
         binding.settingsVoiceSensitivityManual.progress = (config.sensitivity + SENSITIVITY_DBFS_OFFSET).roundToInt()
     }
 
@@ -287,25 +285,6 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
                     onOverlayToggled()
                 }
             },
-        )
-    }
-
-    /**
-     * Manticord addition: the split Bluetooth route toggle, placed under the output volume.
-     *
-     * Inflated rather than declared because `widget_settings_voice` is a recovered layout. The
-     * setting is read by the audio router directly (see `DiscordAudioManager.setPhoneMicWithBluetooth`),
-     * so flipping it mid-call re-routes at once.
-     */
-    private fun addBluetoothPhoneMicToggle(view: View) {
-        val anchor = binding.settingsVoiceOutputVolumeWrap
-        val parent = anchor.parent as ViewGroup
-        val toggle = ViewSettingsVoiceBluetoothPhoneMicBinding.inflate(layoutInflater, parent, false).root
-        parent.addView(toggle, parent.indexOfChild(anchor) + 1)
-        val preferences = SharedPreferencesProvider.get()
-        toggle.setChecked(ClientSettings.bluetoothPhoneMic.get(preferences), false)
-        toggle.setOnCheckedListener(
-            Action1 { checked -> ClientSettings.bluetoothPhoneMic.set(preferences, checked) },
         )
     }
 
