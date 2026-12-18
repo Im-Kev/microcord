@@ -1,0 +1,35 @@
+<resources>
+    <string name="mic_record">Record 4 seconds</string>
+    <string name="mic_stop">Stop test</string>
+    <string name="mic_ready">Record a phrase, then adjust the sound as it loops. The clip stays in memory for up to one minute.</string>
+    <string name="mic_recording">Speak now • %1$d s left</string>
+    <string name="mic_playing">Playing with your settings</string>
+    <string name="mic_original">Listen to original</string>
+    <string name="mic_original_playing">Playing the original microphone recording</string>
+    <string name="mic_in_call">Changes apply to this call. Leave the call to record a private test.</string>
+    <string name="mic_error">Couldn’t start the microphone or playback. Check the audio device and try again.</string>
+    <string name="mic_scope">The test includes local effects. Echo cancellation, Krisp, voice activation and Discord encoding happen during calls.</string>
+    <string name="mic_natural">Flat</string>
+    <string name="mic_clear">Clear voice</string>
+    <string name="mic_tone">Microphone tone</string>
+    <string name="mic_help">Try Clear voice for a muffled mic. Flat resets tone, gain, gate, noise reduction and automatic leveling. Both presets turn off advanced voice detection.</string>
+    <string name="mic_gain">Input gain</string>
+    <string name="mic_cut">Low cut</string>
+    <string name="mic_warmth">Warmth · 320 Hz</string>
+    <string name="mic_presence">Clarity · 3.4 kHz</string>
+    <string name="mic_gate">Noise gate</string>
+    <string name="mic_gate_help">Set the threshold just above the room noise. Hold keeps the gate open between words. Release fades the sound out.</string>
+    <string name="mic_threshold">Threshold</string>
+    <string name="mic_hold">Hold</string>
+    <string name="mic_release">Release</string>
+    <string name="mic_reduction">Standard noise reduction</string>
+    <string name="mic_value">%1$s   %2$d %3$s</string>
+    <string name="mic_meter">%1$s · In %2$d / Out %3$d dBFS%4$s</string>
+    <string name="mic_open"> · Gate open</string>
+    <string name="mic_closed"> · Gate closed</string>
+    <string name="mic_limited"> · Limiting</string>
+    <string name="mic_raw">Raw</string>
+    <string name="mic_recognition">Voice recognition</string>
+    <string name="mic_device">Device default</string>
+    <string name="mic_no_frames">No processed frames detected. The mic may be inactive or using a different audio route.</string>
+</resources>

@@ -390,6 +390,24 @@ class VoiceStoresTest {
     }
 
     @Test
+    fun micAdjustmentsSurviveReloadAndPresetsKeepMuteAndPushToTalk() {
+        val cache = VoiceConfigurationCache(memoryPreferences())
+        val store = StoreMediaSettings(voiceConfigurationCache = cache)
+        store.setVoiceInputMode(MediaEngineConnectionInputModePushToTalk)
+        store.setSelfMuted(true)
+        store.applyMicPreset(clear = true)
+        store.adjustMic { it.copy(gate = true, thresholdDb = -42, holdMs = 80, releaseMs = 300, gainDb = 5) }
+        val saved = cache.read()
+        assertEquals(store.getVoiceConfigurationBlocking().mic, saved.mic)
+        assertTrue(saved.isSelfMuted())
+        assertEquals(MediaEngineConnectionInputModePushToTalk, saved.inputMode)
+        assertEquals(StoreMediaSettings.NoiseProcessing.Suppression, saved.noiseProcessing)
+        store.applyMicPreset(clear = false)
+        assertEquals(StoreMediaSettings.VoiceConfiguration().mic, cache.read().mic)
+        assertEquals(StoreMediaSettings.NoiseProcessing.None, cache.read().noiseProcessing)
+    }
+
+    @Test
     fun perUserVolumeAndMuteAreStoredIndependently() {
         val store = mediaSettings()
         store.toggleUserMuted(7)

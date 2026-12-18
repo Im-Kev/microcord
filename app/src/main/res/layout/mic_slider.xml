@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/UiKit.ViewGroup.LinearLayout" android:orientation="vertical">
+    <TextView android:id="@+id/label" style="@style/UiKit.Settings.Item.Label" android:importantForAccessibility="no" />
+    <SeekBar android:id="@+id/slider" style="@style/UiKit.SeekBar"
+        android:layout_height="48dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
+        android:saveEnabled="false" />
+</LinearLayout>

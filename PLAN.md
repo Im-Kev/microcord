@@ -76,6 +76,11 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   connections are keyed by stream key; single-stream callers read a primary
   stream (our broadcast, else the latest watch). Simultaneous playback of more
   than one stream has not been observed on a device yet.
+- Microphone capture prefers unprocessed PCM, then voice recognition, then the
+  device communication source. `PrepareVoiceRuntime` adapts the pinned Java WebRTC
+  recorder before its JNI handoff, preserving native mute, PTT and encoding.
+  Voice & Video replays a private four-second sample through the same processor.
+  Krisp, software echo cancellation and voice activation are call-only.
 - Native provenance and verification are documented under
   [third_party/webrtc-discord-333.5](third_party/webrtc-discord-333.5/README.md).
   The obsolete 126.21 bridge and extractor have been removed; their provenance
@@ -219,7 +224,9 @@ Endpoint contracts, deployment instructions and cache limits live in
 2. **Messaging reliability:** exercise offline sends, reconnects, upload retries,
    optimistic replies, pagination and recycled media under poor connectivity.
 3. **Voice and notifications:** complete background/cold-process, device-switch,
-   reconnect and teardown checks on dedicated test hardware.
+   reconnect and teardown checks on dedicated test hardware. Check the live
+   microphone meter and far-end audio on handset, wired and Bluetooth routes,
+   including fallback sources, muted calls, PTT and speaker echo.
 4. **Integrations:** project-owned OAuth/App Links and billing products remain
    separate from reconstructing the UI and transport. New Spotify account linking
    and unsupported captcha providers require their own confirmed integration work.

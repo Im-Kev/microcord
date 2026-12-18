@@ -1,0 +1,41 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/UiKit.ViewGroup.LinearLayout" android:orientation="vertical">
+    <TextView android:id="@+id/status" style="@style/UiKit.Settings.Item.Label"
+        android:accessibilityLiveRegion="polite" android:text="@string/mic_ready" />
+    <TextView android:id="@+id/levels" style="@style/UiKit.Settings.Item.SubText" android:visibility="gone" />
+    <ProgressBar android:id="@+id/meter" style="@style/UiKit.ProgressBar.Line.Horizontal.Determinate"
+        android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
+        android:layout_height="8dp" android:visibility="gone" android:importantForAccessibility="no" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/record"
+        style="@style/UiKit.Material.Button" android:layout_margin="16dp" android:text="@string/mic_record" />
+    <com.discord.views.CheckedSetting android:id="@+id/original" style="@style/UiKit.CheckedSetting.Themed"
+        app:cs_text="@string/mic_original" app:cs_view_type="switchview"
+        android:saveEnabled="false" android:visibility="gone" />
+    <TextView android:id="@+id/scope" style="@style/UiKit.Settings.Item.SubText" android:text="@string/mic_scope" />
+    <TextView android:id="@+id/tone" style="@style/UiKit.Settings.Item.Header" android:text="@string/mic_tone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="16dp" android:paddingEnd="16dp" android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/clear"
+            style="@style/UiKit.Material.Button" android:text="@string/mic_clear"
+            android:layout_width="0dp" android:layout_weight="1" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/flat"
+            style="@style/UiKit.Material.Button.Secondary" android:text="@string/mic_natural"
+            android:layout_marginStart="8dp" android:layout_width="0dp" android:layout_weight="1" />
+    </LinearLayout>
+    <TextView style="@style/UiKit.Settings.Item.SubText" android:text="@string/mic_help" />
+    <include android:id="@+id/gain" layout="@layout/mic_slider" />
+    <include android:id="@+id/cut" layout="@layout/mic_slider" />
+    <include android:id="@+id/warmth" layout="@layout/mic_slider" />
+    <include android:id="@+id/presence" layout="@layout/mic_slider" />
+    <com.discord.views.CheckedSetting android:id="@+id/gate" style="@style/UiKit.CheckedSetting.Themed"
+        app:cs_text="@string/mic_gate" app:cs_subtext="@string/mic_gate_help" app:cs_view_type="switchview" />
+    <LinearLayout android:id="@+id/timing" style="@style/UiKit.ViewGroup.LinearLayout"
+        android:orientation="vertical" android:visibility="gone">
+        <include android:id="@+id/threshold" layout="@layout/mic_slider" />
+        <include android:id="@+id/hold" layout="@layout/mic_slider" />
+        <include android:id="@+id/release" layout="@layout/mic_slider" />
+    </LinearLayout>
+    <include android:id="@+id/reduction" layout="@layout/mic_slider" />
+    <View style="@style/UiKit.Settings.Divider" />
+</LinearLayout>

@@ -3,6 +3,7 @@ package com.discord.stores
 import android.content.SharedPreferences
 import com.discord.api.channel.Channel
 import com.discord.rtcconnection.mediaengine.MediaEngineConnection
+import com.discord.rtcconnection.mediaengine.MicSettings
 import com.discord.utilities.cache.SharedPreferencesProvider
 import com.discord.utilities.cache.getStringEntrySetAsMap
 import com.discord.utilities.cache.putStringEntrySetAsMap
@@ -71,6 +72,7 @@ class StoreMediaSettings(
         val offScreenUsers: Map<Long, Boolean> = emptyMap(),
         val voiceParticipantsHidden: Boolean = false,
         val selfVideoHidden: Boolean = false,
+        val mic: MicSettings = MicSettings(),
     ) {
         /**
          * Deafened implies muted: nobody should be able to hear you while you cannot hear them.
@@ -233,6 +235,21 @@ class StoreMediaSettings(
     @Synchronized
     fun setOutputVolume(outputVolume: Float) {
         voiceConfiguration = voiceConfiguration.copy(outputVolume = outputVolume)
+    }
+
+    @Synchronized
+    fun adjustMic(change: (MicSettings) -> MicSettings) {
+        voiceConfiguration = voiceConfiguration.copy(mic = change(voiceConfiguration.mic))
+    }
+
+    @Synchronized
+    fun applyMicPreset(clear: Boolean) {
+        voiceConfiguration = voiceConfiguration.copy(
+            mic = if (clear) MicSettings.CLEAR else MicSettings(),
+            noiseProcessing = if (clear) NoiseProcessing.Suppression else NoiseProcessing.None,
+            automaticGainControl = false,
+            vadUseKrisp = VadUseKrisp.Disabled,
+        )
     }
 
     @Synchronized
@@ -411,6 +428,17 @@ class VoiceConfigurationCache(private val sharedPreferences: SharedPreferences) 
             sharedPreferences.getBoolean(KEY_AUTOMATIC_GAIN_CONTROL, defaults.automaticGainControl),
             echoCancellation =
             sharedPreferences.getBoolean(KEY_ECHO_CANCELLATION, defaults.echoCancellation),
+            mic = MicSettings(
+                gainDb = sharedPreferences.getInt("mic.gainDb", defaults.mic.gainDb).coerceIn(-24, 24),
+                lowCutHz = sharedPreferences.getInt("mic.lowCutHz", defaults.mic.lowCutHz).coerceIn(0, 200),
+                warmthDb = sharedPreferences.getInt("mic.warmthDb", defaults.mic.warmthDb).coerceIn(-12, 12),
+                presenceDb = sharedPreferences.getInt("mic.presenceDb", defaults.mic.presenceDb).coerceIn(-12, 12),
+                gate = sharedPreferences.getBoolean("mic.gate", defaults.mic.gate),
+                thresholdDb = sharedPreferences.getInt("mic.thresholdDb", defaults.mic.thresholdDb).coerceIn(-80, -10),
+                holdMs = sharedPreferences.getInt("mic.holdMs", defaults.mic.holdMs).coerceIn(0, 600),
+                releaseMs = sharedPreferences.getInt("mic.releaseMs", defaults.mic.releaseMs).coerceIn(20, 600),
+                reductionDb = sharedPreferences.getInt("mic.reductionDb", defaults.mic.reductionDb).coerceIn(0, 30),
+            ),
             noiseProcessing = readNoiseProcessing(),
             sensitivity = sharedPreferences.getFloat(KEY_SENSITIVITY, defaults.sensitivity),
             inputMode = MediaEngineConnection.InputMode.entries
@@ -435,6 +463,15 @@ class VoiceConfigurationCache(private val sharedPreferences: SharedPreferences) 
 
     fun write(voiceConfiguration: StoreMediaSettings.VoiceConfiguration) {
         val editor = sharedPreferences.edit()
+        editor.putInt("mic.gainDb", voiceConfiguration.mic.gainDb)
+        editor.putInt("mic.lowCutHz", voiceConfiguration.mic.lowCutHz)
+        editor.putInt("mic.warmthDb", voiceConfiguration.mic.warmthDb)
+        editor.putInt("mic.presenceDb", voiceConfiguration.mic.presenceDb)
+        editor.putBoolean("mic.gate", voiceConfiguration.mic.gate)
+        editor.putInt("mic.thresholdDb", voiceConfiguration.mic.thresholdDb)
+        editor.putInt("mic.holdMs", voiceConfiguration.mic.holdMs)
+        editor.putInt("mic.releaseMs", voiceConfiguration.mic.releaseMs)
+        editor.putInt("mic.reductionDb", voiceConfiguration.mic.reductionDb)
         editor.putBoolean(KEY_IS_MUTED, voiceConfiguration.isSelfMuted())
         editor.putBoolean(KEY_IS_DEAFENED, voiceConfiguration.isSelfDeafened)
         editor.putBoolean(KEY_AUTOMATIC_VAD, voiceConfiguration.automaticVad)

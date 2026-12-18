@@ -18,6 +18,8 @@ import com.discord.rtcconnection.mediaengine.MediaEngine
 import com.discord.rtcconnection.mediaengine.MediaEngineConnection
 import com.discord.rtcconnection.mediaengine.MediaEngineLegacy
 import com.discord.rtcconnection.mediaengine.MediaEngineThreadExecutor
+import com.discord.rtcconnection.mediaengine.MicCapture
+import com.discord.rtcconnection.mediaengine.MicOptions
 import com.discord.rtcconnection.mediaengine.ThumbnailEmitter
 import com.discord.stores.AudioOutputController
 import com.discord.stores.Dispatcher
@@ -77,7 +79,7 @@ class VoiceTransport(
     ) -> Unit,
     /** `StoreVoiceChannelSelected.getSelectedVoiceChannelId()`. */
     getSelectedVoiceChannelId: () -> Long = { 0L },
-    private val echoCancellation: EchoCancellationConfig = EchoCancellationConfig(),
+    private val echoCancellation: EchoCancellationConfig = EchoCancellationConfig(shouldEarlyEnableHwAec = false),
 ) {
 
     private val appContext: Context = context.applicationContext
@@ -148,21 +150,25 @@ class VoiceTransport(
 
         // The engine is the only consumer of these settings, so the subscription lives here rather
         // than in the settings store: nothing else needs to know a voice config exists.
-        voiceSettingsSubscription = storeMediaSettings.getVoiceConfig().subscribe(
-            { configuration ->
-                mediaEngine.updateVoiceConfig(configuration.toMediaEngineVoiceConfig())
-                dispatcher.schedule {
-                    storeRtcConnection.handleSelfMuted(configuration.isSelfMuted())
-                    storeRtcConnection.handleSelfDeafened(configuration.isSelfDeafened)
-                    // Muting or turning down someone from their profile only takes effect once it
-                    // reaches the call, as the reference's `StoreRtcConnection.init` does.
-                    storeRtcConnection.handleUsersMuted(configuration.mutedUsers)
-                    storeRtcConnection.handleUsersVolume(configuration.userOutputVolumes)
-                    storeRtcConnection.handleUsersOffScreen(configuration.offScreenUsers)
-                }
-            },
-            { error -> AppLog.e(TAG, "failed to observe voice configuration", error) },
-        )
+        voiceSettingsSubscription = storeMediaSettings.getVoiceConfig()
+            .doOnNext { MicCapture.options = it.micOptions() }
+            // EQ and gate changes must not reconfigure VAD, mute or the native canceller.
+            .distinctUntilChanged { previous, next -> previous.copy(mic = next.mic) == next }
+            .subscribe(
+                { configuration ->
+                    mediaEngine.updateVoiceConfig(configuration.toMediaEngineVoiceConfig())
+                    dispatcher.schedule {
+                        storeRtcConnection.handleSelfMuted(configuration.isSelfMuted())
+                        storeRtcConnection.handleSelfDeafened(configuration.isSelfDeafened)
+                        // Muting or turning down someone from their profile only takes effect once it
+                        // reaches the call, as the reference's `StoreRtcConnection.init` does.
+                        storeRtcConnection.handleUsersMuted(configuration.mutedUsers)
+                        storeRtcConnection.handleUsersVolume(configuration.userOutputVolumes)
+                        storeRtcConnection.handleUsersOffScreen(configuration.offScreenUsers)
+                    }
+                },
+                { error -> AppLog.e(TAG, "failed to observe voice configuration", error) },
+            )
         mediaEngine.setLocalVoiceStatusListener { status ->
             voiceController.onLocalVoiceStatus(status.amplitude, status.isSpeaking)
             storeMediaEngine.handleLocalVoiceStatus(status)
@@ -667,10 +673,10 @@ internal fun StoreMediaSettings.VoiceConfiguration.toMediaEngineVoiceConfig(): M
     MediaEngine.VoiceConfig(
         outputVolume = outputVolume,
         echoCancellation = echoCancellation,
-        noiseSuppression = noiseProcessing != StoreMediaSettings.NoiseProcessing.None,
+        noiseSuppression = false, // Standard suppression runs in MicProcessor before JNI.
         noiseCancellation = KrispAvailability.isAvailable &&
             noiseProcessing == StoreMediaSettings.NoiseProcessing.Cancellation,
-        automaticGainControl = automaticGainControl,
+        automaticGainControl = false, // Avoid a second leveller undoing manual gain.
         sidechainCompression = sidechainCompression,
         inputMode = inputMode,
         inputModeOptions = MediaEngineConnection.InputModeOptions(
@@ -682,3 +688,10 @@ internal fun StoreMediaSettings.VoiceConfiguration.toMediaEngineVoiceConfig(): M
         isSelfDeafened = isSelfDeafened,
         isSelfMuted = isSelfMuted(),
     )
+
+internal fun StoreMediaSettings.VoiceConfiguration.micOptions() = MicOptions(
+    mic = mic,
+    suppress = noiseProcessing != StoreMediaSettings.NoiseProcessing.None &&
+        !(noiseProcessing == StoreMediaSettings.NoiseProcessing.Cancellation && KrispAvailability.isAvailable),
+    autoLevel = automaticGainControl,
+)

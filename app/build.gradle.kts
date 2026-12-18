@@ -1,3 +1,12 @@
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 import com.android.build.api.artifact.SingleArtifact
 import groovy.json.JsonOutput
 import java.security.MessageDigest
@@ -220,6 +229,94 @@ androidComponents {
     }
 }
 
+// The AAR's SamplesReadyCallback runs *after* nativeDataIsRecorded. Intercept the actual
+// AudioRecord read instead, leaving WebRTC's mute, timestamps and JNI buffer lifetime intact.
+// Only transform our pinned dependency, never the shared library or screen-share playback.
+abstract class PrepareVoiceRuntime : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val original: RegularFileProperty
+    @get:OutputFile abstract val runtime: RegularFileProperty
+
+    @TaskAction
+    fun prepare() {
+        val recorder = "org/webrtc/audio/WebRtcAudioRecord"
+        val manager = "org/webrtc/audio/WebRtcAudioManager"
+        val bridge = "com/discord/rtcconnection/mediaengine/MicCapture"
+        val hooks = mutableListOf<String>()
+        fun instrument(bytes: ByteArray): ByteArray {
+            val reader = ClassReader(bytes)
+            val writer = ClassWriter(reader, ClassWriter.COMPUTE_MAXS)
+            reader.accept(object : ClassVisitor(Opcodes.ASM9, writer) {
+                override fun visitMethod(
+                    access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?,
+                ): MethodVisitor {
+                    val target = super.visitMethod(access, name, descriptor, signature, exceptions)
+                    return object : MethodVisitor(Opcodes.ASM9, target) {
+                        override fun visitMethodInsn(op: Int, owner: String, method: String, desc: String, itf: Boolean) {
+                            when {
+                                name == "isLowLatencyInputSupported" && owner == manager &&
+                                    method == "isLowLatencyOutputSupported" && desc == "(Landroid/content/Context;)Z" -> {
+                                    // Prefer Java input over OpenSL input. Leave low-latency playback alone.
+                                    hooks.add(name)
+                                    visitInsn(Opcodes.POP)
+                                    visitInsn(Opcodes.ICONST_0)
+                                }
+                                name == "initRecording" && owner == recorder &&
+                                    method == "createAudioRecordOnMOrHigher" && desc == "(IIIII)Landroid/media/AudioRecord;" -> {
+                                    hooks.add(name)
+                                    visitVarInsn(Opcodes.ALOAD, 0)
+                                    visitFieldInsn(Opcodes.GETFIELD, recorder, "audioManager", "Landroid/media/AudioManager;")
+                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, bridge, "create",
+                                        "(IIIIILandroid/media/AudioManager;)Landroid/media/AudioRecord;", false)
+                                }
+                                name == "run" && owner == "android/media/AudioRecord" &&
+                                    method == "read" && desc == "(Ljava/nio/ByteBuffer;I)I" -> {
+                                    hooks.add(name)
+                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, bridge, "read",
+                                        "(Landroid/media/AudioRecord;Ljava/nio/ByteBuffer;I)I", false)
+                                }
+                                else -> super.visitMethodInsn(op, owner, method, desc, itf)
+                            }
+                        }
+                    }
+                }
+            }, 0)
+            return writer.toByteArray()
+        }
+
+        val targets = setOf("$recorder.class", "$recorder\$AudioRecordThread.class", "$manager.class")
+        val output = rewrite(original.get().asFile.readBytes()) { file, bytes ->
+            if (file != "classes.jar") bytes else rewrite(bytes) { entry, code ->
+                if (entry in targets) instrument(code) else code
+            }
+        }
+        check(hooks.sorted() == listOf("initRecording", "isLowLatencyInputSupported", "run")) {
+            "WebRTC capture changed. Review microphone hooks before building: $hooks"
+        }
+        runtime.get().asFile.writeBytes(output)
+    }
+
+    private fun rewrite(bytes: ByteArray, transform: (String, ByteArray) -> ByteArray): ByteArray {
+        val result = ByteArrayOutputStream()
+        ZipInputStream(bytes.inputStream()).use { input ->
+            ZipOutputStream(result).use { output ->
+                while (true) {
+                    val entry = input.nextEntry ?: break
+                    output.putNextEntry(ZipEntry(entry.name).apply { time = 0 })
+                    output.write(transform(entry.name, input.readBytes()))
+                    output.closeEntry()
+                }
+            }
+        }
+        return result.toByteArray()
+    }
+}
+
+val prepareVoiceRuntime = tasks.register<PrepareVoiceRuntime>("prepareVoiceRuntime") {
+    original.set(layout.projectDirectory.file("../third_party/webrtc-discord-333.5/webrtc-discord-333.5.aar"))
+    runtime.set(layout.buildDirectory.file("voice-runtime/webrtc.aar"))
+}
+
 dependencies {
     implementation(project(":plugin-api"))
     compileOnly(libs.infer.annotation)
@@ -287,7 +384,7 @@ dependencies {
     implementation(libs.simpleast)
     implementation(libs.ucrop)
     implementation(libs.androidndkgif)
-    implementation(files("../third_party/webrtc-discord-333.5/webrtc-discord-333.5.aar"))
+    implementation(files(prepareVoiceRuntime.flatMap { it.runtime }))
     implementation(libs.zxing.scanner) {
         exclude(group = "com.android.support")
     }
