@@ -386,7 +386,7 @@ class MediaEngineLegacy(
         private const val FIRST_VIDEO_PAYLOAD_TYPE = 101
         private const val MAX_OUTPUT_VOLUME = 300f
         private const val MAX_VOLUME_PERCENT = 100f
-        private const val MAX_INPUT_VOLUME_PERCENT = 200
+        private const val MAX_INPUT_VOLUME_PERCENT = 100
         private const val SPEAKING_FLAG = 1
 
         /** Input volume percent → the engine's linear microphone gain, where 1 is unchanged. */

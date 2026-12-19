@@ -30,7 +30,7 @@ class MicTestLoopbackTest {
     fun `input volume percent maps to linear engine gain`() {
         assertEquals(1f, MediaEngineLegacy.inputVolumeScale(100), 0f)
         assertEquals(0f, MediaEngineLegacy.inputVolumeScale(-5), 0f)
-        assertEquals(2f, MediaEngineLegacy.inputVolumeScale(250), 0f)
+        assertEquals(1f, MediaEngineLegacy.inputVolumeScale(250), 0f)
         assertEquals(0.5f, MediaEngineLegacy.inputVolumeScale(50), 0f)
     }
 }

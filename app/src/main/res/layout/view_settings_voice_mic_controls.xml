@@ -39,7 +39,7 @@
         <SeekBar
             android:id="@+id/settings_voice_input_volume"
             android:layout_marginTop="4dp"
-            android:max="200"
+            android:max="100"
             style="@style/UiKit.SeekBar" />
     </LinearLayout>
 

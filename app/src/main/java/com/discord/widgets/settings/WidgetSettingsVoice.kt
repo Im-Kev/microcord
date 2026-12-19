@@ -381,7 +381,7 @@ class WidgetSettingsVoice : AppFragment(R.layout.widget_settings_voice) {
         micControls = binding
 
         val preferences = SharedPreferencesProvider.get()
-        val volume = ClientSettings.inputVolume.get(preferences)
+        val volume = ClientSettings.inputVolume.get(preferences).coerceAtMost(100)
         binding.settingsVoiceInputVolume.progress = volume
         binding.settingsVoiceInputVolumeValue.text = formatPercent(volume)
         binding.settingsVoiceInputVolume.setOnSeekBarChangeListener(
